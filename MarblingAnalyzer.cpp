@@ -119,6 +119,30 @@ Result Analyzer::analyze(const cv::Mat& bgr, cv::Rect roi, const Settings& setti
 
     if (best < 0 || bestArea < 0.05 * roi.area()) { r.status = STATUS_NO_MEAT; return r; }
 
+    // ขั้น 4.5 (เฉพาะโหมดอัตโนมัติ): หาเส้นแบ่งแดง/ไม่แดงใหม่ โดยดูเฉพาะพิกเซลในก้อนเนื้อ
+    // รอบแรก Otsu คิดรวมพื้นหลังและไขมันขอบนอก จึงมองไม่เห็นลายไขมันบาง ๆ สีชมพู
+    if (!r.usedSamples) {
+        std::vector<uchar> inside;
+        inside.reserve((size_t)bestArea);
+        for (int y = 0; y < chA.rows; ++y) {
+            const uchar* ap = chA.ptr<uchar>(y);
+            const uchar* rp = region.ptr<uchar>(y);
+            for (int x = 0; x < chA.cols; ++x) if (rp[x]) inside.push_back(ap[x]);
+        }
+        if (inside.size() > 100) {
+            cv::Mat values(inside), tmp;
+            double t2 = cv::threshold(values, tmp, 0, 255, cv::THRESH_BINARY | cv::THRESH_OTSU);
+            double sumLo = 0, sumHi = 0; size_t nLo = 0, nHi = 0;
+            for (uchar v : inside) { if (v > t2) { sumHi += v; ++nHi; } else { sumLo += v; ++nLo; } }
+            // ใช้เส้นแบ่งใหม่เฉพาะเมื่อสองกลุ่มต่างกันชัด (กันกรณีเนื้อแทบไม่มีไขมัน)
+            if (nLo > 0 && nHi > 0 && (sumHi / nHi - sumLo / nLo) >= settings.minSeparation) {
+                t2 += (settings.sensitivity - 50) * 0.2;
+                lean = chA > t2;
+                r.stages[2] = lean.clone();
+            }
+        }
+    }
+
     // ขั้น 5: ตัดแสงสะท้อน (สว่างจัดและแทบไม่มีสี) ออกจากการนับ
     cv::Mat glare;
     cv::inRange(hsv, cv::Scalar(0, 0, settings.glareV), cv::Scalar(180, settings.glareS, 255), glare);
