@@ -1,0 +1,28 @@
+# ผลลัพธ์จากการคอมไพล์
+bin/
+obj/
+x64/
+Debug/
+Release/
+tests/build/
+
+# ไฟล์ของ Visual Studio ที่เป็นของแต่ละเครื่อง
+.vs/
+*.user
+*.suo
+*.aps
+*.ncb
+*.sdf
+*.opensdf
+*.VC.db
+*.VC.opendb
+ipch/
+
+# ไฟล์ชั่วคราว
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.log
+*.tlog
