@@ -27,7 +27,11 @@ int main(int argc, char** argv) {
     int every = argc > 4 ? std::atoi(argv[4]) : 20;
     if (!in || !out) { std::printf("cannot open list or output\n"); return 2; }
 
-    out << "file,true_grade,status,fat_percent,program_grade,flecks,mean_fleck_percent,fine_index,uniformity,glare_percent\n";
+    // [expand_percent] : ขยายกรอบออกทุกด้านเพื่อจำลองการลากกรอบหลวม และเพิ่มคอลัมน์สัดส่วนก้อนเนื้อต่อกรอบ
+    bool extra = argc > 9;
+    double expand = extra ? std::atof(argv[9]) / 100.0 : 0.0;
+    out << "file,true_grade,status,fat_percent,program_grade,flecks,mean_fleck_percent,fine_index,uniformity,glare_percent"
+        << (extra ? ",region_ratio" : "") << "\n";
     Settings settings;
     // ตัวเลือกสำหรับทดลองค่าตั้ง: [kernel] [min_fleck] [min_separation]
     if (argc > 5) settings.kernelSize = std::atoi(argv[5]);
@@ -47,6 +51,11 @@ int main(int argc, char** argv) {
         ++total;
         if (img.empty()) { out << path << "," << grade << ",-1,,,,,,,\n"; continue; }
         cv::Rect roi((int)std::stod(sx), (int)std::stod(sy), (int)std::stod(sw), (int)std::stod(sh));
+        if (expand > 0) {
+            int dx = (int)(roi.width * expand), dy = (int)(roi.height * expand);
+            roi = cv::Rect(roi.x - dx, roi.y - dy, roi.width + 2 * dx, roi.height + 2 * dy)
+                  & cv::Rect(0, 0, img.cols, img.rows);
+        }
         ColorSample meat = none, fat = none;
         if (clickMode) {
             // จำลองการคลิก: สีเนื้อ = จุดที่แดงที่สุดในกรอบ, สีไขมัน = จุดที่สว่างที่สุดในกรอบ
@@ -66,7 +75,9 @@ int main(int argc, char** argv) {
         std::string name = path.substr(path.find_last_of("/\\") + 1);
         out << name << "," << grade << "," << r.status << "," << r.fatPercent << "," << r.grade << ","
             << r.fleckCount << "," << r.meanFleckPercent << "," << r.fineIndex << ","
-            << r.uniformity << "," << r.glarePercent << "\n";
+            << r.uniformity << "," << r.glarePercent;
+        if (extra) out << "," << (roi.area() > 0 ? r.regionArea / (double)roi.area() : 0.0);
+        out << "\n";
         if (r.status == STATUS_OK) {
             ++ok;
             if (!overlayDir.empty() && every > 0 && ok % every == 1) {

@@ -398,11 +398,19 @@ namespace MarblingApp {
 
             if (res.status == marbling::STATUS_OK) {
                 CvUtil::SetImage(picOverlay, CvUtil::MatToBitmap(res.overlayFull));
+                // ก้อนเนื้อที่พบกินพื้นที่กรอบน้อย แปลว่ากรอบหลวม: มีไขมันขอบนอก ป้าย หรือพื้นหลังปนเข้ามา
+                // จากชุดภาพจริง 348 ภาพ กรอบที่ชิดเนื้อมีสัดส่วนนี้เกิน 0.65 เกือบทั้งหมด
+                // กรอบที่ขยายออกด้านละ 20% ต่ำกว่า 0.56 เกือบทั้งหมด และเกรดเปลี่ยนราวหนึ่งในสามของภาพ
+                double regionRatio = r.area() > 0 ? (double)res.regionArea / (double)r.area() : 1.0;
+                String^ warn = L"";
+                if (regionRatio < 0.60)
+                    warn = L"\nคำเตือน: กรอบอาจหลวมเกินไป ผลอาจสูงหรือต่ำเกินจริง ลากกรอบให้ชิดเนื้อแดง ไม่ให้โดนป้ายและไขมันขอบนอก";
+                else if (res.glarePercent > 5.0)
+                    warn = L"\nคำเตือน: มีแสงสะท้อนมาก ผลอาจคลาดเคลื่อน ลองซับผิวเนื้อหรือเปลี่ยนมุมแสง";
                 SetStatus(String::Format(
                     L"ไขมันแทรก {0:F1} %    เกรด {1} ({2})    เกล็ดไขมัน {3} ชิ้น    วิธีแยกสี: {4}{5}",
                     res.fatPercent, res.grade, AppState::GradeText(res.grade), res.fleckCount,
-                    res.usedSamples ? L"สีที่คลิก" : L"อัตโนมัติ",
-                    res.glarePercent > 5.0 ? L"\nคำเตือน: มีแสงสะท้อนมาก ผลอาจคลาดเคลื่อน ลองซับผิวเนื้อหรือเปลี่ยนมุมแสง" : L""));
+                    res.usedSamples ? L"สีที่คลิก" : L"อัตโนมัติ", warn));
             } else {
                 CvUtil::SetImage(picOverlay, nullptr);
                 SetStatus(res.status == marbling::STATUS_NO_MEAT
