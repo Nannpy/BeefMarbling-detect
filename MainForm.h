@@ -36,6 +36,11 @@ namespace MarblingApp {
         }
 
         // ใช้ตรวจโปรแกรมอัตโนมัติ: เปิดภาพ เลือกกรอบกลางภาพ วิเคราะห์ เปิดทุกฟอร์ม แล้วบันทึกภาพหน้าจอ
+        void SetSelfTestRoi(int x, int y, int w, int h) {
+            selfTestRoi = System::Drawing::Rectangle(x, y, w, h);
+            hasSelfTestRoi = true;
+        }
+
         void RunSelfTest(String^ imagePath, String^ outDir) {
             selfTestImage = imagePath;
             selfTestOut = outDir;
@@ -65,6 +70,8 @@ namespace MarblingApp {
         Point dragStart, dragCur;
         String^ selfTestImage;
         String^ selfTestOut;
+        System::Drawing::Rectangle selfTestRoi;
+        bool hasSelfTestRoi;
 
         // ----- ส่วนประกอบหน้าจอ -----
         Button^ btnOpen;
@@ -438,6 +445,7 @@ namespace MarblingApp {
                 if (!OpenImage(selfTestImage)) throw gcnew Exception(L"cannot open image");
                 roi = System::Drawing::Rectangle(image->cols / 20, image->rows / 20,
                                                  image->cols * 9 / 10, image->rows * 9 / 10);
+                if (hasSelfTestRoi) roi = selfTestRoi;
                 hasRoi = true;
                 Analyze();
                 ShowResultForm();
