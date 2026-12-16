@@ -414,7 +414,12 @@ namespace MarblingApp {
 
         // ================= ฟอร์มอื่น =================
         void btnResult_Click(Object^ sender, EventArgs^ e) { ShowResultForm(); }
-        void btnSettings_Click(Object^ sender, EventArgs^ e) { ShowSettingsForm(); }
+        void btnSettings_Click(Object^ sender, EventArgs^ e) {
+            try { ShowSettingsForm(); }
+            catch (Exception^ ex) {
+                MessageBox::Show(this, ex->ToString(), L"เปิดฟอร์ม 3 ไม่ได้", MessageBoxButtons::OK, MessageBoxIcon::Error);
+            }
+        }
 
         void ShowResultForm() {
             if (resultForm == nullptr || resultForm->IsDisposed) resultForm = gcnew ResultForm(state);

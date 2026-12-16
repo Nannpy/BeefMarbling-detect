@@ -7,6 +7,7 @@
 
 #include "../MarblingAnalyzer.h"
 #include <opencv2/imgcodecs.hpp>
+#include <opencv2/imgproc.hpp>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -32,6 +33,7 @@ int main(int argc, char** argv) {
     if (argc > 5) settings.kernelSize = std::atoi(argv[5]);
     if (argc > 6) settings.minFleckArea = std::atoi(argv[6]);
     if (argc > 7) settings.minSeparation = std::atof(argv[7]);
+    bool clickMode = argc > 8 && std::string(argv[8]) == "click";
     ColorSample none;
     std::string line;
     int total = 0, ok = 0;
@@ -45,7 +47,22 @@ int main(int argc, char** argv) {
         ++total;
         if (img.empty()) { out << path << "," << grade << ",-1,,,,,,,\n"; continue; }
         cv::Rect roi((int)std::stod(sx), (int)std::stod(sy), (int)std::stod(sw), (int)std::stod(sh));
-        Result r = Analyzer::analyze(img, roi, settings, none, none);
+        ColorSample meat = none, fat = none;
+        if (clickMode) {
+            // จำลองการคลิก: สีเนื้อ = จุดที่แดงที่สุดในกรอบ, สีไขมัน = จุดที่สว่างที่สุดในกรอบ
+            cv::Rect rc = roi & cv::Rect(0, 0, img.cols, img.rows);
+            cv::Mat lab, blur;
+            cv::GaussianBlur(img(rc), blur, cv::Size(9, 9), 0);
+            cv::cvtColor(blur, lab, cv::COLOR_BGR2Lab);
+            std::vector<cv::Mat> ch;
+            cv::split(lab, ch);
+            cv::Point pMeat, pFat;
+            cv::minMaxLoc(ch[1], nullptr, nullptr, nullptr, &pMeat);
+            cv::minMaxLoc(ch[0], nullptr, nullptr, nullptr, &pFat);
+            meat.lab = Analyzer::sampleLab(img, pMeat + rc.tl()); meat.valid = true;
+            fat.lab = Analyzer::sampleLab(img, pFat + rc.tl()); fat.valid = true;
+        }
+        Result r = Analyzer::analyze(img, roi, settings, meat, fat);
         std::string name = path.substr(path.find_last_of("/\\") + 1);
         out << name << "," << grade << "," << r.status << "," << r.fatPercent << "," << r.grade << ","
             << r.fleckCount << "," << r.meanFleckPercent << "," << r.fineIndex << ","
